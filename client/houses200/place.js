@@ -352,18 +352,23 @@ async function placeLot(lot, scene, buildings, holds, edgeFrames, placed, anchor
   });
 }
 
-export async function installHouseModels(scene, buildings, holds, edgeFrames, focus) {
+export async function installHouseModels(scene, buildings, holds, edgeFrames, focus, onProgress) {
   const placed = [];
   const anchors = [];
   const far = [];
   const fx = focus ? focus.x : -16;
   const fz = focus ? focus.z : 8;
+  const near = [];
   for (const lot of LOTS) {
     const live = buildings.find((b) => b.id === lot.way);
     if (!live || live.hero) continue;
     const d = Math.hypot(live.cx - fx, live.cz - fz);
     if (d > 150) far.push(lot);
-    else await placeLot(lot, scene, buildings, holds, edgeFrames, placed, anchors);
+    else near.push(lot);
+  }
+  for (let i = 0; i < near.length; i++) {
+    if (onProgress) onProgress(i, near.length);
+    await placeLot(near[i], scene, buildings, holds, edgeFrames, placed, anchors);
   }
   window.__houses200 = placed;
   window.__interiorAnchors = anchors;
@@ -375,7 +380,7 @@ export async function installHouseModels(scene, buildings, holds, edgeFrames, fo
     window.__houses200 = placed;
     window.__housesFar = far.length;
     const hud = document.getElementById("hud");
-    if (hud) hud.textContent = "Basantapur. " + placed.length + " houses. Click to look, WASD to walk.";
+    if (hud) hud.textContent = "Basantapur. " + placed.length + " houses. " + (window.__walkHint || "Click to look, WASD to walk.");
   };
   if (far.length) setTimeout(loadFar, 600);
   return placed;

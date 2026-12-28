@@ -74,8 +74,18 @@ document.getElementById("card").onsubmit = function (ev) {
     build: Number(document.getElementById("build").value),
     face: Number(document.getElementById("face").value)
   };
-  document.getElementById("play").disabled = true;
+  var btn = document.getElementById("play");
+  btn.disabled = true;
+  btn.textContent = "Loading 0%";
+  document.getElementById("hud").textContent = "Loading Durbar Square 0%: fetching the 3D engine. Keep this page open.";
+  var fail = function (msg) {
+    btn.textContent = "Could not load";
+    document.getElementById("hud").textContent = "Could not load: " + msg;
+  };
+  window.addEventListener("error", function (e) { fail(e.message || "a file failed"); });
+  window.addEventListener("unhandledrejection", function (e) { fail(String(e.reason && e.reason.message || e.reason)); });
   var s = document.createElement("script");
+  s.onerror = function () { fail("the game file did not download"); };
   s.type = "module";
   s.src = "client/play.js";
   document.body.appendChild(s);

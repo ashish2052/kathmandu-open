@@ -11,6 +11,16 @@ import { installGround } from "./ground.js";
 const canvas = document.getElementById("view");
 const hud = document.getElementById("hud");
 const gate = document.getElementById("gate");
+const touch = matchMedia("(pointer: coarse)").matches;
+const hint = touch ? "Left circle to walk, drag the screen to look." : "Click to look, WASD to walk.";
+window.__walkHint = hint;
+const playBtn = document.getElementById("play");
+function progress(pct, what) {
+  pct = Math.round(pct);
+  if (playBtn) playBtn.textContent = "Loading " + pct + "%";
+  hud.textContent = "Loading Durbar Square " + pct + "%: " + what;
+}
+progress(10, "engine ready, reading the square.");
 const opts = Object.assign({
   skin: "#c68642",
   hair: "#1a140f",
@@ -184,12 +194,15 @@ async function loadCatalog(data) {
 }
 
 const data = await (await fetch(new URL("../data/square.json", import.meta.url))).json();
+progress(20, "laying the ground.");
 buildings = data.buildings;
 const groundInfo = await installGround(scene, buildings);
+progress(35, "raising the temples.");
 const holds = [];
 installKasthamandap(scene, data, buildings, holds);
 installShivaParvati(scene, data, buildings, holds);
-const placed = await installHouseModels(scene, buildings, holds, edgeFrames, { x: P.x, z: P.z });
+progress(45, "building the houses.");
+const placed = await installHouseModels(scene, buildings, holds, edgeFrames, { x: P.x, z: P.z }, (i, n) => progress(45 + (50 * i) / n, "house " + i + " of " + n + "."));
 loadCatalog(data);
 scene.traverse((o) => {
   if (!o.isMesh || o.name === "sky") return;
@@ -224,7 +237,7 @@ gate.hidden = true;
   for (const r of performance.getEntriesByType("resource")) b += r.transferSize || r.encodedBodySize || 0;
   window.__bytesAtGate = b;
 }
-hud.textContent = "Basantapur. Kasthamandap is ahead. Click to look, WASD to walk.";
+hud.textContent = "Basantapur. Kasthamandap is ahead. " + hint;
 window.__ground = groundInfo;
 
 window.addEventListener("keydown", (e) => {
@@ -426,4 +439,4 @@ window.__game = {
   },
   release() { keys.clear(); },
 };
-hud.textContent = "Basantapur. Houses " + placed.length + " on the square, the rest loading. Click to look, WASD to walk.";
+hud.textContent = "Basantapur. Houses " + placed.length + " on the square, the rest loading. " + hint;
