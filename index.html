@@ -56,13 +56,15 @@
 <div id="stamp"></div>
 <div id="stick"><div id="nub"></div></div>
 <script>
-window.__build = "ccf6785 29 Dec 11:32 NPT";
+window.__build = "STAMP";
 document.getElementById("stamp").textContent = "build " + window.__build;
 // Tier 0 = full (desktop), 1 = Lite (every phone), 2 = Lite 2. ?full or ?lite2 force one.
 // A run that never reached 20 s of play (the phone closed the tab, or the graphics reset) starts one tier lower next time.
 var tier = /full/.test(location.search) ? 0 : /lite2/.test(location.search) ? 2 : matchMedia("(pointer: coarse)").matches ? 1 : 0;
+// The lower tier is remembered, so a phone that needed it never crashes on the higher one again.
 var died = localStorage.getItem("ktmPlaying");
-if (died !== null && !/full/.test(location.search)) tier = Math.min(2, Math.max(tier, Number(died) + 1));
+if (died !== null) localStorage.setItem("ktmFloor", String(Math.min(2, Number(died) + 1)));
+if (!/full/.test(location.search)) tier = Math.max(tier, Number(localStorage.getItem("ktmFloor") || 0));
 window.__tier = tier;
 window.__texDir = tier ? "tex256" : "tex";
 document.getElementById("height").oninput = function () {
