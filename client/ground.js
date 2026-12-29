@@ -93,7 +93,7 @@ export async function installGround(scene, buildings) {
   const d = box.maxZ - box.minZ;
   const geo = new THREE.PlaneGeometry(w, d);
   geo.rotateX(-Math.PI / 2);
-  const tex = new THREE.TextureLoader().load(new URL("../assets/tex/cobblestone_pavement_Diffuse.jpg", import.meta.url).href);
+  const tex = new THREE.TextureLoader().load(new URL("../assets/" + (window.__texDir || "tex") + "/cobblestone_pavement_Diffuse.jpg", import.meta.url).href);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;

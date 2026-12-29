@@ -31,6 +31,12 @@ const opts = Object.assign({
 }, window.__avatar || {});
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
+canvas.addEventListener("webglcontextlost", (e) => {
+  e.preventDefault();
+  hud.textContent = "The phone's graphics reset. Tap here to reload.";
+  hud.style.pointerEvents = "auto";
+  hud.onclick = () => location.reload();
+});
 renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -73,7 +79,7 @@ let lookOn = false;
 let buildings = [];
 
 function resize() {
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();

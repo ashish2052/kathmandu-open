@@ -20,7 +20,7 @@ const TEX = new Map();
 function tex(file, srgb, rx, ry) {
   const key = file + ":" + rx + ":" + ry;
   if (!TEX.has(key)) {
-    const t = TL.load(new URL("../../assets/tex/" + file, import.meta.url).href);
+    const t = TL.load(new URL("../../assets/" + (window.__texDir || "tex") + "/" + file, import.meta.url).href);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 8;
     t.repeat.set(rx, ry);
