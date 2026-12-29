@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { installKasthamandap } from "./temple-kasthamandap.js";
 import { installShivaParvati } from "./temple-shivaparvati.js";
-import { installHouseModels } from "./houses200/place.js";
+import { installHouseModels, streamHouses } from "./houses200/place.js";
 import { edgeFrames } from "./edge.js";
 import { floorAt, wallHit } from "./collide.js";
 import { makeAvatar } from "./avatar.js";
@@ -15,6 +15,18 @@ const touch = matchMedia("(pointer: coarse)").matches;
 const hint = touch ? "Left circle to walk, drag the screen to look." : "Click to look, WASD to walk.";
 window.__walkHint = hint;
 const playBtn = document.getElementById("play");
+// Lite on phones: pixel ratio 1 (Lite 2: 0.75), no shadows, no antialias, closer fog and draw distance.
+const tier = window.__tier || 0;
+const lite = tier > 0;
+const PR = [Math.min(1.5, window.devicePixelRatio || 1), 1, 0.75][tier];
+function dropTier(why) {
+  if (tier >= 2) return false;
+  console.warn("dropping to a lower tier:", why);
+  localStorage.setItem("ktmPlaying", String(tier));
+  localStorage.setItem("ktmAuto", "1");
+  location.reload();
+  return true;
+}
 function progress(pct, what) {
   pct = Math.round(pct);
   if (playBtn) playBtn.textContent = "Loading " + pct + "%";
@@ -30,29 +42,30 @@ const opts = Object.assign({
   face: 0.78,
 }, window.__avatar || {});
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, preserveDrawingBuffer: !lite });
 canvas.addEventListener("webglcontextlost", (e) => {
   e.preventDefault();
+  if (dropTier("graphics reset")) return;
   hud.textContent = "The phone's graphics reset. Tap here to reload.";
   hud.style.pointerEvents = "auto";
   hud.onclick = () => location.reload();
 });
-renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+renderer.setPixelRatio(PR);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !lite;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setClearColor(0xe7c4a4, 1);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xe7c4a4, 48, 140);
+scene.fog = lite ? new THREE.Fog(0xe7c4a4, [0, 30, 20][tier], [0, 90, 60][tier]) : new THREE.Fog(0xe7c4a4, 48, 140);
 scene.background = new THREE.Color(0xe7c4a4);
-const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.08, 800);
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.08, [800, 95, 65][tier]);
 scene.add(new THREE.HemisphereLight(0xffe6c8, 0x8a6a48, 0.72));
 const sun = new THREE.DirectionalLight(0xffc48a, 2.35);
-sun.castShadow = true;
+sun.castShadow = !lite;
 sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.camera.near = 2;
 sun.shadow.camera.far = 70;
@@ -79,7 +92,7 @@ let lookOn = false;
 let buildings = [];
 
 function resize() {
-  renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(PR);
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -213,8 +226,8 @@ loadCatalog(data);
 scene.traverse((o) => {
   if (!o.isMesh || o.name === "sky") return;
   const groundish = o.name === "earth" || o.name === "square-paving" || o.name === "streets";
-  o.castShadow = !groundish;
-  o.receiveShadow = true;
+  o.castShadow = !lite && !groundish;
+  o.receiveShadow = !lite;
 });
 
 if (blocked(P.x, P.z, 0)) {
@@ -244,6 +257,9 @@ gate.hidden = true;
   window.__bytesAtGate = b;
 }
 hud.textContent = "Basantapur. Kasthamandap is ahead. " + hint;
+document.getElementById("stamp").textContent = (lite ? ["", "Lite", "Lite 2"][tier] + " · " : "") + "build " + window.__build;
+// 20 s of play without the tab dying: this tier is safe on this phone.
+setTimeout(() => localStorage.removeItem("ktmPlaying"), 20000);
 window.__ground = groundInfo;
 
 window.addEventListener("keydown", (e) => {
@@ -364,6 +380,11 @@ function frame(now) {
     const later = window.__texLater.splice(0);
     for (const fn of later) fn();
   }
+  if (lite && frames % 60 === 0) {
+    streamHouses(P.x, P.z);
+    const pm = performance.memory;
+    if (pm && pm.usedJSHeapSize > 0.8 * pm.jsHeapSizeLimit) dropTier("memory nearly full");
+  }
   aimSun();
   syncAvatar(dt);
   placeCamera(dt);
@@ -407,6 +428,11 @@ window.__game = {
     return { n: s.length, med: +(1 / mid).toFixed(1), maxMs: +(s[s.length - 1] * 1000).toFixed(1) };
   },
   frames() { return frames; },
+  info() {
+    const m = renderer.info.memory;
+    const r = renderer.info.render;
+    return { tier, geometries: m.geometries, textures: m.textures, programs: renderer.info.programs.length, calls: r.calls, triangles: r.triangles };
+  },
   step(ix, iz) {
     keys.clear();
     if (iz > 0) keys.add("KeyW");
@@ -445,4 +471,4 @@ window.__game = {
   },
   release() { keys.clear(); },
 };
-hud.textContent = "Basantapur. Houses " + placed.length + " on the square, the rest loading. " + hint;
+hud.textContent = "Basantapur. Houses " + placed.length + " on the square, " + (lite ? "more appear as you walk. " : "the rest loading. ") + hint;

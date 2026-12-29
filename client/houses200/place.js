@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { streetDress } from "./street-dress.js";
 
 async function buildHouse(file) {
-  const mod = await import("./house-" + file + ".js");
+  const mod = await import("./house-" + file + ".js?v=" + (window.__build || ""));
   const fn = mod["createHouse" + file];
   if (typeof fn !== "function") throw new Error("missing createHouse" + file);
   return fn();
@@ -352,6 +352,26 @@ async function placeLot(lot, scene, buildings, holds, edgeFrames, placed, anchor
   });
 }
 
+// Phones (Lite) build only the houses inside the fog and add the rest as the player walks up to them.
+// ponytail: houses are never disposed again; add disposal if a bigger map makes a phone run out of memory while walking.
+const NEAR = [150, 90, 60][window.__tier || 0];
+let streaming = false;
+let farLeft = [];
+let farArgs = null;
+export async function streamHouses(x, z) {
+  if (streaming || !farLeft.length) return;
+  const i = farLeft.findIndex((l) => Math.hypot(l.cx - x, l.cz - z) < NEAR);
+  if (i < 0) return;
+  streaming = true;
+  const [lot] = farLeft.splice(i, 1);
+  try {
+    await placeLot(lot.lot, ...farArgs);
+  } catch (err) {
+    console.error("house", lot.lot.file, err);
+  }
+  streaming = false;
+}
+
 export async function installHouseModels(scene, buildings, holds, edgeFrames, focus, onProgress) {
   const placed = [];
   const anchors = [];
@@ -363,7 +383,7 @@ export async function installHouseModels(scene, buildings, holds, edgeFrames, fo
     const live = buildings.find((b) => b.id === lot.way);
     if (!live || live.hero) continue;
     const d = Math.hypot(live.cx - fx, live.cz - fz);
-    if (d > 150) far.push(lot);
+    if (d > NEAR) far.push(lot);
     else near.push(lot);
   }
   for (let i = 0; i < near.length; i++) {
@@ -382,6 +402,12 @@ export async function installHouseModels(scene, buildings, holds, edgeFrames, fo
     const hud = document.getElementById("hud");
     if (hud) hud.textContent = "Basantapur. " + placed.length + " houses. " + (window.__walkHint || "Click to look, WASD to walk.");
   };
-  if (far.length) setTimeout(loadFar, 600);
+  if (window.__tier) {
+    farArgs = [scene, buildings, holds, edgeFrames, placed, anchors];
+    farLeft = far.map((lot) => {
+      const b = buildings.find((bb) => bb.id === lot.way);
+      return { lot, cx: b.cx, cz: b.cz };
+    });
+  } else if (far.length) setTimeout(loadFar, 600);
   return placed;
 }

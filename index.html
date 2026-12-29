@@ -28,6 +28,7 @@
   input[type="color"] { width: 58%; height: 28px; border: 0; background: transparent; padding: 0; }
   button { margin-top: 12px; font: 16px system-ui, sans-serif; background: #9a3b22; color: white; border: 0; padding: 10px 16px; cursor: pointer; }
   #play { position: sticky; bottom: 8px; }
+  #stamp { position: fixed; right: 6px; bottom: 4px; font: 11px system-ui, sans-serif; color: #e6d8c2; text-shadow: 0 1px 2px #000; pointer-events: none; }
   #stick { display: none; position: fixed; left: 16px; bottom: 16px; width: 120px; height: 120px; border-radius: 60px; background: rgba(255,255,255,0.14); border: 2px solid rgba(255,255,255,0.35); touch-action: none; }
   #nub { width: 48px; height: 48px; border-radius: 24px; background: rgba(255,255,255,0.75); position: absolute; left: 36px; top: 36px; }
   @media (pointer: coarse) { #stick { display: block; } #gate:not([hidden]) ~ #stick { display: none; } }
@@ -52,10 +53,18 @@
     <button id="play" type="submit">Walk in</button>
   </form>
 </div>
+<div id="stamp"></div>
 <div id="stick"><div id="nub"></div></div>
 <script>
-// Phones get 512 px textures: a quarter of the download and of the graphics memory.
-if (matchMedia("(pointer: coarse)").matches) window.__texDir = "tex512";
+window.__build = "BUILD_STAMP";
+document.getElementById("stamp").textContent = "build " + window.__build;
+// Tier 0 = full (desktop), 1 = Lite (every phone), 2 = Lite 2. ?full or ?lite2 force one.
+// A run that never reached 20 s of play (the phone closed the tab, or the graphics reset) starts one tier lower next time.
+var tier = /full/.test(location.search) ? 0 : /lite2/.test(location.search) ? 2 : matchMedia("(pointer: coarse)").matches ? 1 : 0;
+var died = localStorage.getItem("ktmPlaying");
+if (died !== null && !/full/.test(location.search)) tier = Math.min(2, Math.max(tier, Number(died) + 1));
+window.__tier = tier;
+window.__texDir = tier ? "tex256" : "tex";
 document.getElementById("height").oninput = function () {
   document.getElementById("hm").textContent = Number(this.value).toFixed(2) + " m";
 };
@@ -90,9 +99,14 @@ document.getElementById("card").onsubmit = function (ev) {
   var s = document.createElement("script");
   s.onerror = function () { fail("the game file did not download"); };
   s.type = "module";
-  s.src = "client/play.js";
+  localStorage.setItem("ktmPlaying", String(window.__tier));
+  s.src = "client/play.js?v=" + window.__build;
   document.body.appendChild(s);
 };
+if (localStorage.getItem("ktmAuto")) {
+  localStorage.removeItem("ktmAuto");
+  document.getElementById("card").requestSubmit();
+}
 </script>
 </body>
 </html>

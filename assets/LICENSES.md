@@ -4,7 +4,7 @@ Everything under `assets/` is named here. Code we wrote is MIT (see `/LICENSE`).
 
 ## Poly Haven CC0 1.0
 
-https://polyhaven.com/license — 1K JPG (phones load the same files scaled to 512 px in `assets/tex512/`), diffuse + OpenGL normal + ARM, file names `assets/tex/<id>_Diffuse.jpg`, `<id>_nor_gl.jpg`, `<id>_arm.jpg`.
+https://polyhaven.com/license — 1K JPG (phones load the same files scaled to 256 px in `assets/tex256/`), diffuse + OpenGL normal + ARM, file names `assets/tex/<id>_Diffuse.jpg`, `<id>_nor_gl.jpg`, `<id>_arm.jpg`.
 
 | id | page |
 | --- | --- |
